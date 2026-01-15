@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UP Vision Badge Loan Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); }
+        .badge-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .badge-card:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .modal-overlay { background: rgba(0, 0, 0, 0.4); }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        html, body { overscroll-behavior-y: contain; height: 100%; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+    <!-- Navbar -->
+    <nav class="w-full max-w-5xl mx-auto px-4 mt-4 sticky top-4 z-40">
+        <div class="flex justify-between items-center p-4 glass rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center gap-4">
+                <button onclick="app.showPage('home-page')" class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl shadow-sm transition-all font-semibold text-slate-700 active:scale-95">
+                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                    Home
+                </button>
+                <h1 class="hidden sm:block text-xl font-bold bg-gradient-to-r from-blue-700 to-indigo-700 bg-clip-text text-transparent">
+                    UP Vision Badge Loan Management
+                </h1>
+            </div>
+            <div id="connection-status" class="text-[10px] font-mono text-slate-400 uppercase tracking-widest">Connecting...</div>
+            <div id="nav-actions">
+                <button id="admin-entry-btn" onclick="app.showPage('admin-login')" class="text-sm font-medium text-slate-500 hover:text-blue-600 transition-colors">
+                    Admin
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="app" class="flex-grow max-w-5xl mx-auto px-4 py-8 w-full mb-20">
+        <main id="main-content">
+            <!-- Home Page -->
+            <div id="home-page" class="space-y-8 animate-fade-in">
+                <div class="text-center space-y-4 py-12">
+                    <h2 class="text-4xl font-extrabold text-slate-900 tracking-tight">System Access</h2>
+                    <p class="text-slate-500 max-w-md mx-auto text-lg">Manage equipment and tracking via badge authentication.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <button onclick="app.showPage('loan-catalog')" class="group p-10 bg-white border-2 border-blue-100 rounded-3xl hover:border-blue-500 hover:bg-blue-50 transition-all text-center shadow-sm">
+                        <div class="w-20 h-20 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                            <svg class="w-10 h-10 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                        </div>
+                        <h3 class="text-2xl font-bold text-slate-900">Loan Items</h3>
+                    </button>
+                    <button onclick="app.showPage('return-list')" class="group p-10 bg-white border-2 border-emerald-100 rounded-3xl hover:border-emerald-500 hover:bg-emerald-50 transition-all text-center shadow-sm">
+                        <div class="w-20 h-20 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform">
+                            <svg class="w-10 h-10 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 8.959 8.959 0 01-9 9 8.959 8.959 0 01-9-9z"></path></svg>
+                        </div>
+                        <h3 class="text-2xl font-bold text-slate-900">Return Items</h3>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loan Catalog -->
+            <div id="loan-catalog" class="hidden space-y-6 animate-fade-in">
+                <h2 class="text-2xl font-bold">Available Inventory</h2>
+                <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+
+            <!-- Return List -->
+            <div id="return-list" class="hidden space-y-6 animate-fade-in">
+                <header class="flex justify-between items-center">
+                    <h2 class="text-2xl font-bold">Active Loans</h2>
+                    <span id="active-loan-count" class="px-3 py-1 bg-blue-100 text-blue-600 text-xs font-bold rounded-full">0 Active</span>
+                </header>
+                <div id="active-loans-list" class="space-y-4"></div>
+            </div>
+
+            <!-- Admin Login -->
+            <div id="admin-login" class="hidden flex justify-center py-20 animate-fade-in">
+                <div class="glass p-8 rounded-3xl border border-slate-200 w-full max-w-sm shadow-xl">
+                    <h2 class="text-xl font-bold mb-6 text-center">Admin Access</h2>
+                    <input type="password" id="admin-pw" placeholder="Pin Code" class="w-full p-4 rounded-xl bg-slate-100 border-none mb-4 text-center text-2xl tracking-widest outline-none">
+                    <button onclick="app.checkAdminPw()" class="w-full p-4 bg-blue-600 text-white font-bold rounded-xl shadow-lg active:scale-95">Verify</button>
+                </div>
+            </div>
+
+            <!-- Admin Dashboard -->
+            <div id="admin-dashboard" class="hidden space-y-8 pb-20 animate-fade-in">
+                <header class="flex justify-between items-center">
+                    <h2 class="text-3xl font-bold text-slate-900">Management</h2>
+                    <div class="flex gap-2">
+                        <button onclick="app.exportToExcel()" class="px-4 py-2 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2 text-sm shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            Export Excel
+                        </button>
+                        <button onclick="app.showPage('home-page')" class="px-4 py-2 bg-rose-50 text-rose-600 font-bold rounded-lg hover:bg-rose-100 transition-colors text-sm">Lock</button>
+                    </div>
+                </header>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold mb-4 text-slate-500 uppercase text-xs tracking-wider">Inventory</h3>
+                        <div class="space-y-3 mb-6">
+                            <input id="prod-name" type="text" placeholder="Item Name" class="w-full p-3 rounded-lg border border-slate-200">
+                            <input id="prod-qty" type="number" placeholder="Total Units" class="w-full p-3 rounded-lg border border-slate-200">
+                            <button onclick="app.addProduct()" class="w-full py-3 bg-slate-900 text-white rounded-lg font-bold">Add Item</button>
+                        </div>
+                        <div id="admin-prod-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+                    </section>
+                    <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold mb-4 text-slate-500 uppercase text-xs tracking-wider">User Directory</h3>
+                        <div class="grid grid-cols-2 gap-3 mb-6">
+                            <input id="user-name" type="text" placeholder="Full Name" class="p-3 rounded-lg border border-slate-200">
+                            <input id="user-badge" type="text" placeholder="Badge ID" class="p-3 rounded-lg border border-slate-200">
+                            <select id="user-role" class="p-3 rounded-lg border border-slate-200">
+                                <option value="Loaner">Loaner</option>
+                                <option value="PM">PM (Validator)</option>
+                            </select>
+                            <button id="user-submit-btn" onclick="app.addUser()" class="py-3 bg-indigo-600 text-white rounded-lg font-bold">Add User</button>
+                        </div>
+                        <div id="admin-user-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+                    </section>
+                </div>
+                <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                        <h3 class="font-bold text-slate-500 uppercase text-xs tracking-wider">Transaction Logs</h3>
+                        <button onclick="app.clearHistory()" class="text-xs text-red-500 hover:underline">Clear Logs</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase">
+                                <tr><th class="px-6 py-3">Timestamp</th><th class="px-6 py-3">Action</th><th class="px-6 py-3">Item</th><th class="px-6 py-3">Qty</th><th class="px-6 py-3">User</th><th class="px-6 py-3">Validator</th></tr>
+                            </thead>
+                            <tbody id="history-table-body" class="text-sm divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal System -->
+    <div id="modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="modal-overlay absolute inset-0" onclick="app.closeModal()"></div>
+        <div id="modal-content" class="relative glass max-w-md w-full p-8 rounded-3xl shadow-2xl border border-white animate-fade-in"></div>
+    </div>
+
+    <!-- Persistent Footer -->
+    <footer class="fixed bottom-0 left-0 right-0 py-4 glass border-t border-slate-200 text-center z-40">
+        <p class="text-slate-500 text-sm font-medium">Created by <span class="text-blue-600 font-bold">Kartik Patel</span></p>
+    </footer>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, getDoc, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBMxxq_GzOFLEwFZ4eKOdOWZ7zfOB9OYpk",
+            authDomain: "pm-badge-loan.firebaseapp.com",
+            projectId: "pm-badge-loan",
+            storageBucket: "pm-badge-loan.firebasestorage.app",
+            messagingSenderId: "725027647638",
+            appId: "1:725027647638:web:7820db703a590aa6e792b7",
+            measurementId: "G-TFKL9V0EBR"
+        };
+
+        const currentAppId = typeof __app_id !== 'undefined' ? __app_id : 'pm-badge-loan-app';
+        const fApp = initializeApp(firebaseConfig);
+        const auth = getAuth(fApp);
+        const db = getFirestore(fApp);
+
+        const app = {
+            state: {
+                products: [],
+                users: [],
+                loans: [],
+                history: [],
+                user: null,
+                activeTransaction: null,
+                editUserId: null
+            },
+
+            async init() {
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        this.state.user = user;
+                        document.getElementById('connection-status').innerText = 'System Live';
+                        document.getElementById('connection-status').classList.replace('text-slate-400', 'text-emerald-500');
+                        this.setupListeners();
+                    } else {
+                        this.performSignIn();
+                    }
+                });
+                this.attachKeyListeners();
+            },
+
+            async performSignIn() {
+                try {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        try {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } catch (tokenErr) {
+                            await signInAnonymously(auth);
+                        }
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (e) {
+                    console.error("Auth Total Failure:", e);
+                }
+            },
+
+            setupListeners() {
+                if (!this.state.user) return;
+                const getCollRef = (name) => collection(db, 'artifacts', currentAppId, 'public', 'data', name);
+                const collections = [
+                    { name: 'products', stateKey: 'products', sort: null },
+                    { name: 'users', stateKey: 'users', sort: null },
+                    { name: 'loans', stateKey: 'loans', sort: null },
+                    { name: 'history', stateKey: 'history', sort: (a,b) => b.timestamp - a.timestamp }
+                ];
+                collections.forEach(cfg => {
+                    onSnapshot(query(getCollRef(cfg.name)), (snap) => {
+                        let data = snap.docs.map(d => ({id: d.id, ...d.data()}));
+                        if (cfg.sort) data.sort(cfg.sort);
+                        this.state[cfg.stateKey] = data;
+                        this.render();
+                    }, (err) => console.error(`${cfg.name} Sync Error:`, err));
+                });
+            },
+
+            async addProduct() {
+                if (!this.state.user) return;
+                const n = document.getElementById('prod-name');
+                const q = document.getElementById('prod-qty');
+                if (!n.value || !q.value) return;
+                const prodId = n.value.trim().replace(/\s+/g, '-').toLowerCase();
+                const total = parseInt(q.value) || 0;
+                const prodRef = doc(db, 'artifacts', currentAppId, 'public', 'data', 'products', prodId);
+                const existing = this.state.products.find(p => p.id === prodId);
+                let available = total;
+                if (existing) {
+                    const activeLoansCount = existing.total - (existing.available || 0);
+                    available = total - activeLoansCount;
+                }
+                try {
+                    await setDoc(prodRef, { name: n.value.trim(), total: total, available: Math.max(0, available) }, { merge: true });
+                    n.value = ''; q.value = '';
+                    this.notify('Inventory Updated', 'Sync complete.');
+                } catch (e) { this.notify('Update Failed', e.message, 'error'); }
+            },
+
+            async addUser() {
+                if (!this.state.user) return;
+                const n = document.getElementById('user-name');
+                const b = document.getElementById('user-badge');
+                const r = document.getElementById('user-role');
+                if (!n.value || !b.value) return;
+
+                try {
+                    const badgeId = b.value.trim();
+                    if (this.state.editUserId && this.state.editUserId !== badgeId) {
+                        await deleteDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'users', this.state.editUserId));
+                    }
+                    await setDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'users', badgeId), {
+                        name: n.value.trim(), role: r.value
+                    });
+                    this.cancelUserEdit();
+                    this.notify('Directory Updated', 'User profile saved.');
+                } catch (e) { this.notify('Update Failed', e.message, 'error'); }
+            },
+
+            editUser(id) {
+                const user = this.state.users.find(u => u.id === id);
+                if (!user) return;
+                this.state.editUserId = id;
+                document.getElementById('user-name').value = user.name;
+                document.getElementById('user-badge').value = user.id;
+                document.getElementById('user-role').value = user.role;
+                const btn = document.getElementById('user-submit-btn');
+                btn.innerText = 'Update User';
+                btn.classList.replace('bg-indigo-600', 'bg-emerald-600');
+            },
+
+            cancelUserEdit() {
+                this.state.editUserId = null;
+                document.getElementById('user-name').value = '';
+                document.getElementById('user-badge').value = '';
+                document.getElementById('user-role').value = 'Loaner';
+                const btn = document.getElementById('user-submit-btn');
+                btn.innerText = 'Add User';
+                btn.classList.add('bg-indigo-600');
+                btn.classList.remove('bg-emerald-600');
+            },
+
+            async finalizeTransaction() {
+                if (!this.state.user) return;
+                const tx = this.state.activeTransaction;
+                const prodRef = doc(db, 'artifacts', currentAppId, 'public', 'data', 'products', tx.prodId);
+                try {
+                    const prodSnap = await getDoc(prodRef);
+                    const prodData = prodSnap.data();
+                    if (tx.type === 'loan') {
+                        if (prodData.available < tx.qty) throw new Error("Insufficient stock");
+                        await updateDoc(prodRef, { available: prodData.available - tx.qty });
+                        await setDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'loans', Date.now().toString()), { ...tx, prodName: prodData.name, timestamp: Date.now() });
+                        await this.logHistory('LOAN', prodData.name, tx.qty, tx.loaner, tx.pm);
+                    } else {
+                        await updateDoc(prodRef, { available: prodData.available + tx.qty });
+                        await deleteDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'loans', tx.id));
+                        await this.logHistory('RETURN', prodData.name, tx.qty, tx.loaner, tx.pm);
+                    }
+                    this.closeModal();
+                    this.notify('Confirmed', 'Transaction recorded.');
+                    this.showPage('home-page');
+                } catch (e) { this.notify('Sync Failed', e.message, 'error'); }
+            },
+
+            async logHistory(action, product, qty, loaner, pm) {
+                await setDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'history', Date.now().toString()), { timestamp: Date.now(), action, product, qty, loaner, pm });
+            },
+
+            exportToExcel() {
+                if (this.state.history.length === 0) {
+                    this.notify('Export Failed', 'No transaction history to export', 'error');
+                    return;
+                }
+
+                const headers = ["Date", "Time", "Action", "Product", "Qty", "User", "Validator"];
+                const rows = this.state.history.map(h => {
+                    const date = new Date(h.timestamp);
+                    return [
+                        date.toLocaleDateString(),
+                        date.toLocaleTimeString(),
+                        h.action,
+                        `"${h.product}"`,
+                        h.qty,
+                        `"${h.loaner}"`,
+                        `"${h.pm}"`
+                    ];
+                });
+
+                const csvContent = [headers, ...rows].map(r => r.join(",")).join("\n");
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement("a");
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", `transaction_logs_${new Date().toISOString().split('T')[0]}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                this.notify('Export Ready', 'CSV file generated');
+            },
+
+            showPage(pageId) {
+                this.closeModal();
+                const pages = ['home-page', 'loan-catalog', 'return-list', 'admin-login', 'admin-dashboard'];
+                pages.forEach(p => document.getElementById(p)?.classList.add('hidden'));
+                document.getElementById(pageId)?.classList.remove('hidden');
+            },
+
+            checkAdminPw() {
+                const el = document.getElementById('admin-pw');
+                if (el.value === '1765') this.showPage('admin-dashboard');
+                else this.notify('Access Denied', 'Invalid PIN', 'error');
+                el.value = '';
+            },
+
+            openLoanProcess(prodId) {
+                this.state.activeTransaction = { prodId, type: 'loan', qty: 1, step: 'select-qty' };
+                this.renderModal();
+            },
+
+            openReturnProcess(loanId) {
+                const loan = this.state.loans.find(l => l.id === loanId);
+                this.state.activeTransaction = { ...loan, type: 'return', step: 'validate-loaner' };
+                this.renderModal();
+            },
+
+            submitBadge(role) {
+                const input = document.getElementById('badge-input');
+                const val = input.value.trim();
+                const user = this.state.users.find(u => u.id === val && u.role === role);
+                if (!user) {
+                    this.notify('Badge Error', `Invalid ${role} badge`, 'error');
+                    input.value = ''; input.focus();
+                    return;
+                }
+                if (role === 'PM') {
+                    this.state.activeTransaction.pm = user.name;
+                    if (this.state.activeTransaction.type === 'loan') {
+                        this.state.activeTransaction.step = 'validate-loaner';
+                        this.renderModal();
+                    } else { this.finalizeTransaction(); }
+                } else {
+                    this.state.activeTransaction.loaner = user.name;
+                    if (this.state.activeTransaction.type === 'loan') { this.finalizeTransaction(); }
+                    else { this.state.activeTransaction.step = 'validate-pm'; this.renderModal(); }
+                }
+            },
+
+            toggleKeyboard() {
+                const input = document.getElementById('badge-input');
+                if (!input) return;
+                
+                // Switch input to standard text and remove restriction
+                input.removeAttribute('inputmode');
+                input.setAttribute('type', 'text');
+                
+                // Clear and re-focus to force OS keyboard
+                input.value = '';
+                input.blur();
+                setTimeout(() => {
+                    input.focus();
+                    input.click(); // Mobile browser double-trigger
+                }, 100);
+            },
+
+            renderModal() {
+                const modal = document.getElementById('modal');
+                const content = document.getElementById('modal-content');
+                const tx = this.state.activeTransaction;
+                if (!tx) { modal.classList.add('hidden'); return; }
+                modal.classList.remove('hidden');
+
+                if (tx.step === 'select-qty') {
+                    const prod = this.state.products.find(p => p.id === tx.prodId);
+                    let options = '';
+                    for(let i=1; i <= Math.min(10, prod.available); i++) options += `<option value="${i}">${i}</option>`;
+                    content.innerHTML = `
+                        <h2 class="text-xl font-bold mb-4">Select Quantity</h2>
+                        <select id="qty-select" class="w-full p-4 rounded-xl border-2 mb-4 text-center font-bold text-lg">${options}</select>
+                        <button onclick="app.setQty()" class="w-full py-4 bg-blue-600 text-white font-bold rounded-xl">Continue</button>
+                    `;
+                } else {
+                    const isPM = tx.step === 'validate-pm';
+                    content.innerHTML = `
+                        <div class="text-center">
+                            <h2 class="text-xl font-bold mb-1">${isPM ? 'PM Validation' : 'Loaner Validation'}</h2>
+                            <p class="text-xs text-slate-400 mb-6">Tap badge now</p>
+                            <input id="badge-input" type="text" inputmode="none" placeholder="Scanning..." class="w-full p-4 bg-slate-50 border-2 rounded-xl text-center text-xl mb-4 outline-none">
+                            <div class="flex flex-col gap-2">
+                                <button onclick="app.submitBadge('${isPM ? 'PM' : 'Loaner'}')" class="w-full py-3 bg-slate-900 text-white font-bold rounded-xl">Submit</button>
+                                <button onclick="app.toggleKeyboard()" class="w-full py-3 bg-slate-100 text-slate-600 font-bold rounded-xl text-xs flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                                    Show Keyboard
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+                content.innerHTML += `<button onclick="app.closeModal()" class="mt-4 w-full text-slate-400 text-xs uppercase tracking-widest font-bold">Cancel</button>`;
+                setTimeout(() => (document.getElementById('badge-input') || document.getElementById('qty-select'))?.focus(), 200);
+            },
+
+            setQty() {
+                this.state.activeTransaction.qty = parseInt(document.getElementById('qty-select').value);
+                this.state.activeTransaction.step = 'validate-pm';
+                this.renderModal();
+            },
+
+            closeModal() { document.getElementById('modal').classList.add('hidden'); this.state.activeTransaction = null; },
+
+            notify(title, msg, type = 'success') {
+                const t = document.createElement('div');
+                t.className = `fixed bottom-20 right-6 ${type==='success'?'bg-slate-900':'bg-rose-600'} text-white px-6 py-4 rounded-2xl shadow-2xl z-[100] animate-fade-in border border-white/20`;
+                t.innerHTML = `<h5 class="font-bold text-sm text-white">${title}</h5><p class="text-[10px] text-white opacity-80">${msg}</p>`;
+                document.body.appendChild(t);
+                setTimeout(() => t.remove(), 3000);
+            },
+
+            attachKeyListeners() {
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        const el = document.activeElement;
+                        if (el.id === 'admin-pw') this.checkAdminPw();
+                        if (el.id === 'badge-input' && this.state.activeTransaction) this.submitBadge(this.state.activeTransaction.step === 'validate-pm' ? 'PM' : 'Loaner');
+                    }
+                });
+            },
+
+            render() {
+                const catalog = document.getElementById('catalog-grid');
+                if (catalog) catalog.innerHTML = this.state.products.map(p => `
+                    <div class="badge-card bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col justify-between h-48">
+                        <h4 class="font-bold text-slate-900">${p.name}</h4>
+                        <div class="flex justify-between items-end">
+                            <div class="flex flex-col">
+                                <span class="text-3xl font-black ${p.available==0?'text-slate-200':'text-blue-600'}">${p.available || 0}</span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Units Available</span>
+                            </div>
+                            <button onclick="app.openLoanProcess('${p.id}')" ${p.available==0?'disabled':''} class="px-5 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold disabled:bg-slate-100 disabled:text-slate-300">Loan</button>
+                        </div>
+                    </div>`).join('') || '<div class="col-span-full py-12 text-center text-slate-300">Inventory Empty</div>';
+
+                const loans = document.getElementById('active-loans-list');
+                if (loans) {
+                    document.getElementById('active-loan-count').innerText = `${this.state.loans.length} Active`;
+                    loans.innerHTML = this.state.loans.map(l => `
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 flex items-center justify-between shadow-sm">
+                            <div>
+                                <h4 class="font-bold text-slate-900">${l.prodName} <span class="text-blue-600">x${l.qty}</span></h4>
+                                <p class="text-[10px] text-slate-400 font-medium uppercase mt-1">${l.loaner} / Approved by ${l.pm}</p>
+                            </div>
+                            <button onclick="app.openReturnProcess('${l.id}')" class="px-6 py-2 bg-emerald-500 text-white text-xs font-bold rounded-lg">Return</button>
+                        </div>`).join('') || '<div class="p-12 text-center text-slate-300 italic">No items currently out</div>';
+                }
+
+                const admProd = document.getElementById('admin-prod-list');
+                if (admProd) admProd.innerHTML = this.state.products.map(p => `
+                    <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <span class="text-xs font-bold">${p.name} <span class="text-slate-400 font-normal">(${p.available}/${p.total})</span></span>
+                        <div class="flex gap-2">
+                            <button onclick="app.deleteProduct('${p.id}')" class="p-1 text-rose-500 hover:bg-rose-50 rounded"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                        </div>
+                    </div>`).join('');
+
+                const admUser = document.getElementById('admin-user-list');
+                if (admUser) admUser.innerHTML = this.state.users.map(u => `
+                    <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <span class="text-xs font-bold">${u.name} <span class="text-blue-500 text-[9px] font-black">[${u.role}]</span></span>
+                        <div class="flex gap-2">
+                            <button onclick="app.editUser('${u.id}')" class="p-1 text-indigo-500 hover:bg-indigo-50 rounded">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            </button>
+                            <button onclick="app.deleteUser('${u.id}')" class="p-1 text-rose-500 hover:bg-rose-50 rounded"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                        </div>
+                    </div>`).join('');
+
+                const logs = document.getElementById('history-table-body');
+                if (logs) logs.innerHTML = this.state.history.map(h => `
+                    <tr class="hover:bg-slate-50/50">
+                        <td class="px-6 py-4 text-[10px] text-slate-400 font-mono">${new Date(h.timestamp).toLocaleTimeString()}</td>
+                        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-[9px] font-black ${h.action==='LOAN'?'bg-blue-50 text-blue-600':'bg-emerald-50 text-emerald-600'}">${h.action}</span></td>
+                        <td class="px-6 py-4 font-bold text-xs">${h.product}</td>
+                        <td class="px-6 py-4 text-xs">${h.qty}</td>
+                        <td class="px-6 py-4 text-xs font-medium">${h.loaner}</td>
+                        <td class="px-6 py-4 text-xs text-slate-400">${h.pm}</td>
+                    </tr>`).join('');
+            },
+
+            async deleteProduct(id) { if(confirm('Delete item?')) await deleteDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'products', id)); },
+            async deleteUser(id) { if(confirm('Remove user?')) await deleteDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'users', id)); },
+            async clearHistory() { 
+                if(!confirm('Wipe history?')) return;
+                for (const h of this.state.history) { await deleteDoc(doc(db, 'artifacts', currentAppId, 'public', 'data', 'history', h.id)); }
+            }
+        };
+
+        window.app = app;
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
